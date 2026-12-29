@@ -2,6 +2,7 @@ package com.geomineral.ai.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -28,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.geomineral.ai.data.GeologicalKnowledgeDatabase
 import com.geomineral.ai.data.SavedScan
 import com.geomineral.ai.data.ScientificReferences
+import com.geomineral.ai.model.RockGroup
 import com.geomineral.ai.report.DatasetExporter
 import com.geomineral.ai.report.ReportExporter
 import com.geomineral.ai.ui.theme.GeoBlue
@@ -70,8 +74,11 @@ fun CatalogScreen(
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
+    var rockFilter by remember { mutableStateOf<RockGroup?>(null) }
+    var mineralClassFilter by remember { mutableStateOf("Semua") }
 
     val verifiedCount = scans.count { it.result.verifiedLabel?.isVerified == true }
+    val mineralClasses = listOf("Semua", "Silikat", "Sulfida", "Oksida", "Hidroksida", "Karbonat", "Unsur Murni", "Halida", "Sulfat", "Fosfat")
 
     Column(
         modifier = Modifier
@@ -106,11 +113,11 @@ fun CatalogScreen(
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("Cari nama batuan, mineral, atau rumus...") },
+                placeholder = { Text("Cari nama batuan, mineral, rumus, atau warna...") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
 
@@ -242,11 +249,35 @@ fun CatalogScreen(
             }
 
             1 -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = rockFilter == null,
+                        onClick = { rockFilter = null },
+                        label = { Text("Semua (${GeologicalKnowledgeDatabase.rocks.size})", style = MaterialTheme.typography.labelSmall) }
+                    )
+                    listOf(RockGroup.BEKU, RockGroup.SEDIMEN, RockGroup.METAMORF).forEach { grp ->
+                        val cnt = GeologicalKnowledgeDatabase.rocks.count { it.group == grp }
+                        FilterChip(
+                            selected = rockFilter == grp,
+                            onClick = { rockFilter = if (rockFilter == grp) null else grp },
+                            label = { Text("${grp.displayName} ($cnt)", style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
                 val filteredRocks = GeologicalKnowledgeDatabase.rocks.filter {
-                    query.isBlank() ||
-                        it.name.contains(query, ignoreCase = true) ||
-                        it.group.displayName.contains(query, ignoreCase = true) ||
-                        it.keyMinerals.any { m -> m.contains(query, ignoreCase = true) }
+                    (rockFilter == null || it.group == rockFilter) &&
+                        (query.isBlank() ||
+                            it.name.contains(query, ignoreCase = true) ||
+                            it.group.displayName.contains(query, ignoreCase = true) ||
+                            it.petrologyDescription.contains(query, ignoreCase = true) ||
+                            it.keyMinerals.any { m -> m.contains(query, ignoreCase = true) })
                 }
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -289,6 +320,16 @@ fun CatalogScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = GeoMutedText
                                 )
+                                Text(
+                                    text = "Uji pembeda: ${rock.distinguishingTests.joinToString("; ")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GeoEmeraldDark
+                                )
+                                Text(
+                                    text = rock.bookRefSection,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GeoMutedText
+                                )
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ReferenceChip("Simon & Schuster (1978)") {
                                         ScientificReferences.openUrl(context, ScientificReferences.SIMON_SCHUSTER_URL)
@@ -307,11 +348,30 @@ fun CatalogScreen(
             }
 
             2 -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    mineralClasses.forEach { cls ->
+                        FilterChip(
+                            selected = mineralClassFilter == cls,
+                            onClick = { mineralClassFilter = cls },
+                            label = { Text(cls, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
                 val filteredMinerals = GeologicalKnowledgeDatabase.minerals.filter {
-                    query.isBlank() ||
-                        it.name.contains(query, ignoreCase = true) ||
-                        it.formula.contains(query, ignoreCase = true) ||
-                        it.category.contains(query, ignoreCase = true)
+                    (mineralClassFilter == "Semua" || it.chemicalClass.equals(mineralClassFilter, ignoreCase = true)) &&
+                        (query.isBlank() ||
+                            it.name.contains(query, ignoreCase = true) ||
+                            it.formula.contains(query, ignoreCase = true) ||
+                            it.category.contains(query, ignoreCase = true) ||
+                            it.chemicalClass.contains(query, ignoreCase = true) ||
+                            it.colors.any { c -> c.contains(query, ignoreCase = true) })
                 }
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -332,10 +392,15 @@ fun CatalogScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("${m.name} (${m.formula})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "${m.name} (${m.formula})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Surface(color = GeoBlueLight, shape = RoundedCornerShape(50)) {
                                         Text(
-                                            text = m.category,
+                                            text = "${m.chemicalClass} • ${m.category}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = GeoBlue,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -344,14 +409,24 @@ fun CatalogScreen(
                                 }
                                 Text(m.description, style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    text = "Kilap: ${m.luster} • Kekerasan: ${m.mohsHardness} • Gores: ${m.streak}",
+                                    text = "Sistem Kristal: ${m.crystalSystem} • Belahan/Pecahan: ${m.cleavageFracture}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = GeoMutedText
                                 )
                                 Text(
-                                    text = "HCl: ${m.hclReaction} • Magnetisme: ${m.magnetism}",
+                                    text = "Kilap: ${m.luster} • Mohs: ${m.mohsHardness} • Gores: ${m.streak}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GeoMutedText
+                                )
+                                Text(
+                                    text = "HCl: ${m.hclReaction} • Magnetisme: ${m.magnetism} • SG: ${m.specificGravity}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = GeoEmerald
+                                )
+                                Text(
+                                    text = m.bookRefSection,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GeoMutedText
                                 )
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ReferenceChip("Simon & Schuster (1978)") {
@@ -389,17 +464,17 @@ fun CatalogScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Strategi Dataset AI (Bagian 6)",
+                                    text = "Database Offline & Strategi Dataset AI",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = GeoEmeraldDark
                                 )
                                 Text(
-                                    text = "Kualitas model offline LiteRT sangat ditentukan oleh foto hand specimen yang berlabel benar. Verifikasi sampel lapangan Anda di layar hasil, lalu export ke paket ZIP (images/ + labels.csv + metadata.json) untuk dilatih dengan PyTorch.",
+                                    text = "Database lokal saat ini memuat ${GeologicalKnowledgeDatabase.minerals.size} mineral (9 kelas kimia) dan ${GeologicalKnowledgeDatabase.rocks.size} batuan (Beku, Sedimen, Metamorf) yang dikompilasi dari Simon & Schuster's Guide to Rocks and Minerals (1978, ISBN 9780671244170).",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
-                                    text = "Status koleksi lokal: $verifiedCount sampel terverifikasi dari ${scans.size} total sampel.",
+                                    text = "Koleksi dataset lokal Anda: $verifiedCount sampel terverifikasi dari ${scans.size} total sampel.",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = GeoEmeraldDark
@@ -410,7 +485,7 @@ fun CatalogScreen(
 
                     item {
                         Text(
-                            text = "Sumber Referensi Ilmiah Resmi",
+                            text = "Sumber Referensi Ilmiah & Panduan Lapangan",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

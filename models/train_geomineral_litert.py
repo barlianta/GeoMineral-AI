@@ -23,11 +23,17 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 from torchvision import datasets, models, transforms
 
-# Urutan kelas HARUS sama dengan GeologicalKnowledgeDatabase.rocks di Android!
+# Urutan 37 kelas batuan HARUS sama dengan GeologicalKnowledgeDatabase.rocks di Android!
 ROCK_CLASSES = [
-    "granit", "diorit", "gabro", "basalt", "andesit", "riolit",
-    "batupasir", "batulempung", "konglomerat", "batugamping",
-    "sekis", "gneiss", "marmer", "kuarsit", "sabak",
+    # 14 Batuan Beku
+    "granit", "pegmatit", "sienit", "diorit", "gabro", "peridotit",
+    "riolit", "dasit", "andesit", "basalt", "obsidian", "pumis", "skoria", "tuf",
+    # 12 Batuan Sedimen
+    "konglomerat", "breksi", "batupasir", "arkosa", "batulanau", "batulempung",
+    "serpih", "batugamping", "dolostone", "rijang", "batubara", "travertin",
+    # 11 Batuan Metamorf
+    "sabak", "filit", "sekis", "gneiss", "migmatit", "marmer",
+    "kuarsit", "hornfels", "amfibolit", "serpentinit", "skarn",
 ]
 
 
