@@ -108,6 +108,7 @@ fun ScannerScreen(
     var gpsCoord by remember { mutableStateOf<GpsCoordinate?>(LocationHelper.getLastKnownCoordinate(context)) }
     var torchEnabled by remember { mutableStateOf(false) }
     var zoomRatio by remember { mutableFloatStateOf(1.0f) }
+    var maxZoomRatio by remember { mutableFloatStateOf(4.0f) }
     var showScale by remember { mutableStateOf(settings.showScaleOverlay) }
     var showColorCard by remember { mutableStateOf(settings.showColorCardOverlay) }
     var showSampleForm by remember { mutableStateOf(false) }
@@ -162,8 +163,9 @@ fun ScannerScreen(
         cameraRef?.cameraControl?.enableTorch(torchEnabled)
     }
 
-    LaunchedEffect(zoomRatio, cameraRef) {
-        cameraRef?.cameraControl?.setZoomRatio(zoomRatio)
+    LaunchedEffect(zoomRatio, maxZoomRatio, cameraRef) {
+        val clamped = zoomRatio.coerceIn(1f, maxZoomRatio)
+        cameraRef?.cameraControl?.setZoomRatio(clamped)
     }
 
     Column(
@@ -200,6 +202,9 @@ fun ScannerScreen(
                                 )
                                 cameraRef = cam
                                 imageCaptureRef = capture
+                                val hwMax = cam.cameraInfo.zoomState.value?.maxZoomRatio ?: 4f
+                                maxZoomRatio = hwMax.coerceIn(1.5f, 6f)
+                                if (zoomRatio > maxZoomRatio) zoomRatio = maxZoomRatio
                             } catch (e: Exception) {
                                 captureError = "Kamera tidak tersedia: ${e.localizedMessage}"
                             }
@@ -437,15 +442,16 @@ fun ScannerScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Slider(
-                        value = zoomRatio,
+                        value = zoomRatio.coerceIn(1f, maxZoomRatio),
                         onValueChange = { zoomRatio = it },
-                        valueRange = 1f..4f,
+                        valueRange = 1f..maxZoomRatio,
                         modifier = Modifier.weight(1f)
                     )
+                    val macroTarget = minOf(2.5f, maxZoomRatio)
                     FilterChip(
-                        selected = zoomRatio >= 2f,
-                        onClick = { zoomRatio = if (zoomRatio < 2f) 2.5f else 1.0f },
-                        label = { Text("Makro 2.5x", style = MaterialTheme.typography.labelSmall) }
+                        selected = zoomRatio >= minOf(2f, maxZoomRatio),
+                        onClick = { zoomRatio = if (zoomRatio < minOf(2f, maxZoomRatio)) macroTarget else 1.0f },
+                        label = { Text("Makro ${String.format("%.1fx", macroTarget)}", style = MaterialTheme.typography.labelSmall) }
                     )
                 }
 

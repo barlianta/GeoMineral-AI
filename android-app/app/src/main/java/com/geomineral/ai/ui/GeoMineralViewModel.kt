@@ -127,7 +127,7 @@ class GeoMineralViewModel(application: Application) : AndroidViewModel(applicati
                     fieldNotes = old.fieldNotes,
                     settings = _settings.value,
                     supplementaryTests = tests
-                )
+                ).copy(verifiedLabel = old.verifiedLabel)
                 bitmap.recycle()
                 repository.updateResult(scan.id, updated)
                 _currentScan.value = SavedScan(id = scan.id, result = updated)

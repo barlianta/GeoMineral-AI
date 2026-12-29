@@ -81,20 +81,22 @@ class GeoAnalysisPipeline(context: Context) {
         )
 
         // Stage 5: Hybrid Classification (Cloud AI if enabled & reachable, else Local AI + LiteRT)
-        val cloudCall: CloudCallResult? = when (settings.analysisMode) {
-            AnalysisMode.CLOUD_GEMINI -> CloudAiClient.analyzeWithGemini(
-                bitmap = bitmap,
-                apiKey = settings.geminiApiKey,
-                supplementaryTests = supplementaryTests,
-                confidenceThreshold = settings.confidenceThreshold
-            )
-            AnalysisMode.CLOUD_FASTAPI -> CloudAiClient.analyzeWithFastApi(
-                bitmap = bitmap,
-                baseUrl = settings.fastApiBaseUrl,
-                supplementaryTests = supplementaryTests,
-                confidenceThreshold = settings.confidenceThreshold
-            )
-            AnalysisMode.LOCAL_OFFLINE -> null
+        val cloudCall: CloudCallResult? = withContext(Dispatchers.IO) {
+            when (settings.analysisMode) {
+                AnalysisMode.CLOUD_GEMINI -> CloudAiClient.analyzeWithGemini(
+                    bitmap = bitmap,
+                    apiKey = settings.geminiApiKey,
+                    supplementaryTests = supplementaryTests,
+                    confidenceThreshold = settings.confidenceThreshold
+                )
+                AnalysisMode.CLOUD_FASTAPI -> CloudAiClient.analyzeWithFastApi(
+                    bitmap = bitmap,
+                    baseUrl = settings.fastApiBaseUrl,
+                    supplementaryTests = supplementaryTests,
+                    confidenceThreshold = settings.confidenceThreshold
+                )
+                AnalysisMode.LOCAL_OFFLINE -> null
+            }
         }
         val cloudResult = cloudCall?.payload
 

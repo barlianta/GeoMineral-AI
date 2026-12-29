@@ -140,11 +140,16 @@ object ReportExporter {
 
         val metaX = if (bmp != null) margin + thumbSize + 16f else margin
         val metaW = pageWidth - metaX - margin
-        val startMetaY = y + 12f
-        var my = startMetaY
+        val savedY = y
+        y += 12f
         fun drawMetaLine(label: String, value: String) {
-            canvas.drawText("$label: $value", metaX, my, if (label == "Klasifikasi Utama") boldBodyPaint else bodyPaint)
-            my += 15f
+            drawWrappedText(
+                "$label: $value",
+                if (label == "Klasifikasi Utama") boldBodyPaint else bodyPaint,
+                metaX,
+                metaW,
+                14f
+            )
         }
         drawMetaLine("Klasifikasi Utama", "${result.primaryRock.rockName} (${result.primaryRock.rockGroup.displayName})")
         drawMetaLine("Status", result.status.displayName)
@@ -161,7 +166,7 @@ object ReportExporter {
         drawMetaLine("Lokasi Lapangan", result.fieldLocationName.ifBlank { "-" })
         drawMetaLine("Kualitas Foto", result.qualityResult.statusLabel)
 
-        y = maxOf(y + thumbSize + 18f, my + 12f)
+        y = maxOf(savedY + thumbSize + 18f, y + 10f)
         canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
         y += 18f
 
